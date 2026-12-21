@@ -691,7 +691,7 @@ if(!window.FB_CONFIG||!window.firebase){clearTimeout(timer);status('Falta la con
   firebase.initializeApp(window.FB_CONFIG);
   const fdb=firebase.firestore();try{fdb.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch{}
   const auth=firebase.auth();let started=false;
-  $('#gin').addEventListener('click',async()=>{const p=new firebase.auth.GoogleAuthProvider();try{await auth.signInWithPopup(p)}catch(e){if(/popup/.test(e.code||''))auth.signInWithRedirect(p);else $('#lmsg').textContent='No se pudo entrar: '+(e.message||e.code)}});
+  $('#gin').addEventListener('click',async()=>{const p=new firebase.auth.GoogleAuthProvider();try{await auth.signInWithPopup(p)}catch(e){const c=e.code||'';$('#lmsg').textContent=c==='auth/popup-blocked'?'El navegador ha bloqueado la ventana de Google. Abre la app en Chrome y vuelve a pulsar.':c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'Has cerrado la ventana de Google. Vuelve a pulsar para entrar.':'No se pudo entrar: '+(e.message||c)}});
   $('#salir').addEventListener('click',()=>auth.signOut().then(()=>location.reload()));
   auth.onAuthStateChanged(u=>{$('#login').hidden=!!u;if(!u){clearTimeout(timer);return}if(started)return;started=true;db=fdb;
     const fail=e=>{clearTimeout(timer);status(e.code==='permission-denied'?'Esta cuenta de Google no tiene permiso para ver estas cuentas.':'No se pudieron cargar los datos ('+e.code+').')};
