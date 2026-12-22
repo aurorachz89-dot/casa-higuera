@@ -11,7 +11,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="config.js?v=2"></script>
+<script src="config.js?v=3"></script>
 <title>Cuentas Casa Higuera</title>
 <meta name="description" content="App de cuentas compartidas para una pareja: apuntar gastos e ingresos comunes y personales, ver gráficos del mes, el saldo de la cuenta común, las reservas de una casa de alquiler con su beneficio, las compras a plazos, un marcador de quién debe a quién, tareas de casa y lista de la compra. Diseño tipo panel con menú lateral oscuro, tarjetas redondeadas en verde lima y rosa sobre fondo rosa, y un calendario semanal. Parecida a Splitwise o a un tablero de gestión.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -691,7 +691,10 @@ if(!window.FB_CONFIG||!window.firebase){clearTimeout(timer);status('Falta la con
   firebase.initializeApp(window.FB_CONFIG);
   const fdb=firebase.firestore();try{fdb.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch{}
   const auth=firebase.auth();let started=false;
-  $('#gin').addEventListener('click',async()=>{const p=new firebase.auth.GoogleAuthProvider();try{await auth.signInWithPopup(p)}catch(e){const c=e.code||'';$('#lmsg').textContent=c==='auth/popup-blocked'?'El navegador ha bloqueado la ventana de Google. Abre la app en Chrome y vuelve a pulsar.':c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'Has cerrado la ventana de Google. Vuelve a pulsar para entrar.':'No se pudo entrar: '+(e.message||c)}});
+  const lmsg=t=>$('#lmsg').textContent=t,gerr=e=>{const c=e&&e.code||'';lmsg(c==='auth/network-request-failed'?'No hay conexión. Prueba otra vez.':c==='auth/web-storage-unsupported'?'Este navegador no deja guardar la sesión. Abre la app en Chrome.':'No se pudo entrar: '+((e&&e.message)||c))};
+  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
+  auth.getRedirectResult().catch(gerr);
+  $('#gin').addEventListener('click',()=>{$('#gin').disabled=true;$('#gin').textContent='Abriendo Google…';auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider()).catch(e=>{$('#gin').disabled=false;$('#gin').textContent='Entrar con Google';gerr(e)})});
   $('#salir').addEventListener('click',()=>auth.signOut().then(()=>location.reload()));
   auth.onAuthStateChanged(u=>{$('#login').hidden=!!u;if(!u){clearTimeout(timer);return}if(started)return;started=true;db=fdb;
     const fail=e=>{clearTimeout(timer);status(e.code==='permission-denied'?'Esta cuenta de Google no tiene permiso para ver estas cuentas.':'No se pudieron cargar los datos ('+e.code+').')};
