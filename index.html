@@ -96,6 +96,7 @@ h2.t sup{font-size:13px;font-weight:600}
 .box{background:var(--card);border-radius:22px;padding:18px}
 .box h3{font-size:18px;font-weight:800;margin-bottom:12px;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .hb{display:grid;gap:10px}
+.hrow.tap{width:100%;border:0;background:none;color:inherit;font:inherit;font-size:14px;font-weight:600;text-align:left;padding:6px 4px;margin:-2px -4px;border-radius:12px;cursor:pointer}.hrow.tap:hover,.hrow.tap:active{background:#0000000d}
 .hrow{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;font-weight:600}
 .hrow i{display:block;height:14px;border-radius:7px;min-width:3px}
 .sq{display:flex;flex-wrap:wrap;gap:4px}.sq i{width:18px;height:18px;border-radius:5px;background:var(--line)}.sq i.ok{background:var(--lime)}
@@ -457,7 +458,7 @@ function renderCharts(){
   $('#ch-6').innerHTML=ms.map(m=>`<div title="${esc(m[0])}: ${esc(fm(m[1]))} / ${esc(fm(m[2]))}"><span class="pr"><i style="height:${m[1]/m6*100}%;background:var(--lime)"></i><i style="height:${m[2]/m6*100}%;background:var(--orange)"></i></span><span>${esc(m[0])}</span></div>`).join('');
   const mm=movs.filter(m=>inMonth(m)&&m.tipo==='gasto'&&inScope(m)),by={};mm.forEach(m=>by[m.cat]=(by[m.cat]||0)+(+m.importe||0));
   const arr=Object.entries(by).sort((a,b)=>b[1]-a[1]),mc=arr[0]?.[1]||1,tc=arr.reduce((s,a)=>s+a[1],0)||1,cols=['var(--orange)','var(--pink)','var(--lime)','var(--j)','var(--c)'];
-  $('#ch-cat').innerHTML=arr.length?arr.map(([k,v],i)=>`<div class="hrow"><span>${cat(k)[1]} ${esc(cat(k)[2])}</span><i style="width:${v/mc*100}%;background:${cols[i%5]}"></i><span>${esc(fk(v))} · ${Math.round(v/tc*100)}%</span></div>`).join(''):'<p class="small">Sin gastos este mes.</p>';
+  $('#ch-cat').innerHTML=arr.length?arr.map(([k,v],i)=>`<button class="hrow tap" data-act="catsee" data-c="${k}" data-k=""><span>${cat(k)[1]} ${esc(cat(k)[2])}</span><i style="width:${v/mc*100}%;background:${cols[i%5]}"></i><span>${esc(fk(v))} · ${Math.round(v/tc*100)}% ›</span></button>`).join(''):'<p class="small">Sin gastos este mes.</p>';
   const all=movs.filter(m=>inMonth(m)&&m.tipo==='gasto'),w=[['comun','Casa Higuera','var(--c)'],['A','Aurora','var(--a)'],['J','Joaquín','var(--j)']].map(([k,l,c])=>[l,c,all.filter(m=>amb(m)===k).reduce((s,m)=>s+(+m.importe||0),0)]),mw=Math.max(1,...w.map(x=>x[2]));
   $('#ch-who').innerHTML=w.map(([l,c,v])=>`<div class="hrow"><span>${l}</span><i style="width:${v/mw*100}%;background:${c}"></i><span>${esc(fk(v))}</span></div>`).join('');
 }
@@ -521,7 +522,7 @@ function renderPersona(){
    <div class="c"><div class="k">${esc(MESES[M])}</div><div class="tt"><b>Ingresos personales</b><span class="v pos">${esc(fk(i))}</span></div></div>
    <button class="c" data-act="cuenta-p" data-v="${k}"><div class="k">Su cuenta</div><div class="tt"><b>Dinero en la cuenta</b><span class="v">${saldoDe(k)==null?'—':esc(fm(saldoDe(k)))}</span></div><div class="ft"><span class="pill">${saldoDe(k)==null?'Toca para poner el saldo':'Toca para ajustar'}</span><span class="pill">${esc(fk(yr))} en ${Y}</span></div></button>`;
   const by={};l.filter(m=>m.tipo==='gasto').forEach(m=>by[m.cat]=(by[m.cat]||0)+(+m.importe||0));const arr=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=arr[0]?.[1]||1;
-  $('#pcats').innerHTML=arr.length?arr.map(([c,v])=>`<div class="hrow"><span>${cat(c)[1]} ${esc(cat(c)[2])}</span><i style="width:${v/mx*100}%;background:${P[k].c}"></i><span>${esc(fk(v))}</span></div>`).join(''):'<p class="small">Sin gastos personales este mes.</p>';
+  $('#pcats').innerHTML=arr.length?arr.map(([c,v])=>`<button class="hrow tap" data-act="catsee" data-c="${c}" data-k="${k}"><span>${cat(c)[1]} ${esc(cat(c)[2])}</span><i style="width:${v/mx*100}%;background:${P[k].c}"></i><span>${esc(fk(v))} ›</span></button>`).join(''):'<p class="small">Sin gastos personales este mes.</p>';
   $('#plistp').innerHTML=l.length?l.sort(byDate).map(mvRow).join(''):empty('Nada personal este mes','Usa “Gasto personal” para apuntar ropa, caprichos o cosas solo tuyas.');
   renderAfford(k);
   const tx=$('#ptaxi');tx.hidden=k!=='J';if(k==='J'){const tl=movs.filter(m=>m.quien==='J'&&m.cat==='taxi'&&inMonth(m)),ti=sum(tl,'ingreso'),tg=sum(tl,'gasto'),ty=movs.filter(m=>m.quien==='J'&&m.cat==='taxi'&&(m.fecha||'').startsWith(Y+'-')),yb=sum(ty,'ingreso')-sum(ty,'gasto');
@@ -678,6 +679,8 @@ async function act(a,el){
   if(a==='edit-stay')return formStay(est.find(x=>x.id===id));
   if(a==='new-plazo')return formPlazo();
   if(a==='edit-plazo')return formPlazo(pla.find(x=>x.id===id));
+  if(a==='catsee'){const c=el.dataset.c,k=el.dataset.k,l=movs.filter(m=>inMonth(m)&&m.tipo==='gasto'&&m.cat===c&&(k?amb(m)===k:inScope(m))).sort(byDate),t=l.reduce((x,m)=>x+(+m.importe||0),0);
+    return open(`${head(cat(c)[1]+' '+esc(cat(c)[2])+' · '+esc(MESES[M]))}<p class="small">${l.length} gasto${l.length===1?'':'s'}${k?' de '+esc(P[k].n):''} · total <b>${esc(fm(t))}</b>. Toca uno para verlo o cambiarlo.</p><div class="rows">${l.map(mvRow).join('')}</div>`)}
   if(a==='fcat'){fcat=el.dataset.c;return render()}
   if(a==='ft'){F.tipo=el.dataset.v;el.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===el));$('#f-ql').textContent=F.tipo==='gasto'?'¿Quién pagó?':'¿Quién lo cobró?';$('#sheet h2').textContent=F.id?'Editar apunte':F.tipo==='gasto'?'Nuevo gasto':'Nuevo ingreso';return}
   if(a==='fq'||a==='fc'||a==='fa'){F[{fq:'quien',fc:'cat',fa:'ambito'}[a]]=el.dataset.v;el.closest('.chips,.cats').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b===el));if(a==='fc'&&$('#f-ew'))$('#f-ew').hidden=F.cat!=='higuera';return}
