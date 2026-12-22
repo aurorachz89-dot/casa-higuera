@@ -281,6 +281,7 @@ label{font-weight:700;font-size:14px;display:grid;gap:6px}
   <section class="view" id="v-persona">
     <div class="hello"><div><h1 id="pname"></h1><div class="date" id="pdate"></div></div><div class="quick"><button data-act="new-pers" data-t="gasto"><span class="arr">↗</span><span>Gasto personal</span></button><button data-act="new-pers" data-t="ingreso"><span class="arr">↙</span><span>Ingreso personal</span></button></div></div>
     <div class="cards" id="c-pers"></div>
+    <div class="grid2" style="margin-top:14px"><div class="box" id="pafford"></div><div class="box"><h3>💼 Sueldos previstos<button class="ghost" data-act="new-prev" style="min-height:40px;font-size:14px">+ Añadir</button></h3><div id="pprev"></div></div></div>
     <div class="grid2" style="margin-top:14px"><div class="box"><h3>Por categoría</h3><div class="hb" id="pcats"></div></div></div>
     <h2 class="t">Apuntes personales</h2>
     <div class="rows" id="plistp"></div>
@@ -337,7 +338,7 @@ const amb=m=>m.ambito||'comun';
 const sum=(l,t)=>l.filter(m=>m.tipo===t).reduce((s,m)=>s+(+m.importe||0),0);
 const ls={get(k){try{return localStorage.getItem('ch-'+k)}catch{return null}},set(k,v){try{localStorage.setItem('ch-'+k,v)}catch{}}};
 
-let db=null,movs=[],est=[],pla=[],tar=[],fij=[],cuenta=null;const cp={A:null,J:null};
+let db=null,movs=[],est=[],pla=[],tar=[],fij=[],prv=[],cuenta=null;const cp={A:null,J:null};
 const loaded={};
 const now=new Date();let Y=now.getFullYear(),M=now.getMonth();
 let tab='inicio',fcat='',SC='comun',F=null,ME=ls.get('me')||'',WK=0,SELD=today(),TQ='';
@@ -520,7 +521,41 @@ function renderPersona(){
   const by={};l.filter(m=>m.tipo==='gasto').forEach(m=>by[m.cat]=(by[m.cat]||0)+(+m.importe||0));const arr=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=arr[0]?.[1]||1;
   $('#pcats').innerHTML=arr.length?arr.map(([c,v])=>`<div class="hrow"><span>${cat(c)[1]} ${esc(cat(c)[2])}</span><i style="width:${v/mx*100}%;background:${P[k].c}"></i><span>${esc(fk(v))}</span></div>`).join(''):'<p class="small">Sin gastos personales este mes.</p>';
   $('#plistp').innerHTML=l.length?l.sort(byDate).map(mvRow).join(''):empty('Nada personal este mes','Usa “Gasto personal” para apuntar ropa, caprichos o cosas solo tuyas.');
+  renderAfford(k);
 }
+/* ---------- lo que te puedes permitir ---------- */
+function afford(k){const t=new Date(),y=t.getFullYear(),mo=t.getMonth(),d=t.getDate(),last=new Date(y,mo+1,0).getDate();
+  const inM=(m,yy=y,mm=mo)=>inMonth(m,yy,mm);
+  const fp=fij.filter(f=>(f.quien||'A')===k&&!movs.some(m=>m.fijo===f.id&&inM(m)));
+  const pp=pla.filter(p=>(p.quien||'C')===k&&plazoPaid(p)<p.n&&p.dia&&+p.dia>d&&!movs.some(m=>m.plazo===p.id&&inM(m)));
+  const gas=m=>m.quien===k&&m.tipo==='gasto'&&m.cat==='coche'&&/gasolin|combust/i.test(m.nota||'');
+  const meses={};movs.filter(gas).forEach(m=>{const mk=(m.fecha||'').slice(0,7);if(mk<key(y,mo))meses[mk]=(meses[mk]||0)+(+m.importe||0)});
+  const mv=Object.values(meses),media=mv.length?mv.reduce((a,b)=>a+b,0)/mv.length:0,gEste=movs.filter(m=>gas(m)&&inM(m)).reduce((a,m)=>a+(+m.importe||0),0),resG=Math.max(0,media-gEste);
+  const pv=prv.filter(x=>x.quien===k&&!x.cobrado),pvM=pv.filter(x=>(x.fecha||'').slice(0,7)<=key(y,mo));
+  const ny=mo===11?y+1:y,nm=(mo+1)%12,pvN=pv.filter(x=>(x.fecha||'').slice(0,7)===key(ny,nm));
+  const sF=fp.reduce((a,f)=>a+(+f.importe||0),0),sP=pp.reduce((a,p)=>a+(+p.cuota||0),0),sV=pvM.reduce((a,x)=>a+(+x.importe||0),0);
+  const saldo=saldoDe(k),disp=saldo==null?null:saldo+sV-sF-sP-resG,dias=last-d+1;
+  const fijoTot=fij.filter(f=>(f.quien||'A')===k).reduce((a,f)=>a+(+f.importe||0),0),plaN=pla.filter(p=>(p.quien||'C')===k&&plazoPaid(p)+(pp.includes(p)?1:0)<p.n).reduce((a,p)=>a+(+p.cuota||0),0);
+  return{saldo,disp,dias,fp,pp,sF,sP,sV,pvM,resG,media,next:{mes:MESES[nm],entra:pvN.reduce((a,x)=>a+(+x.importe||0),0),sale:fijoTot+plaN+media}}}
+function renderAfford(k){const a=afford(k),el=$('#pafford');
+  if(a.saldo==null){el.innerHTML=`<h3>🧮 ¿Me lo puedo permitir?</h3><p class="small">Primero pon cuánto dinero hay en la cuenta (tarjeta «Dinero en la cuenta») y te digo cuánto te queda de verdad.</p>`;}
+  else{const ok=a.disp>=0,li=[[`Dinero en la cuenta`,a.saldo,1],...(a.sV?[[`Sueldos que faltan por cobrar`,a.sV,1]]:[]),...a.fp.map(f=>[f.nombre+' (fijo)',-f.importe]),...a.pp.map(p=>[p.nombre+' · día '+p.dia,-p.cuota]),...(a.resG?[['Gasolina que falta (media)',-a.resG]]:[])];
+  el.innerHTML=`<h3>🧮 Lo que te puedes permitir</h3>
+   <div class="c ${ok?'lime':'pink'}" style="min-height:0;margin-bottom:12px"><div class="k">Hasta fin de ${esc(MESES[new Date().getMonth()])}</div><div class="tt"><b>Te quedan libres</b><span class="v ${ok?'':'neg'}">${esc(fm(a.disp))}</span></div><div class="ft"><span class="pill">${ok?'≈ '+esc(fm(a.disp/a.dias))+' al día':'Ojo: no llega'}</span><span class="pill">${a.dias} días</span></div></div>
+   <div class="dlist">${li.map(([n,v,pos])=>`<div style="display:flex;justify-content:space-between;gap:8px"><span>${esc(n)}</span><b class="${v<0?'neg':'pos'}">${v<0?'−':'+'}${esc(fm(Math.abs(v)))}</b></div>`).join('')}</div>
+   <form class="add-row" id="f-afford" style="margin-top:14px"><input id="in-afford" inputmode="decimal" placeholder="¿Cuánto cuesta? Ej.: 45" aria-label="Importe a comprobar"><button>¿Puedo?</button></form><p id="afford-r" style="margin:0;font-weight:700"></p>
+   <p class="small" style="margin:12px 0 0">Mes que viene (${esc(a.next.mes)}): entran ${esc(fm(a.next.entra))} previstos y salen unos ${esc(fm(a.next.sale))} fijos y cuotas → ${esc(fm(a.next.entra-a.next.sale))}.</p>`;
+  $('#f-afford').addEventListener('submit',e=>{e.preventDefault();const v=num($('#in-afford').value),r=$('#afford-r');if(!(v>0)){r.textContent='';return}const q=a.disp-v;
+    r.textContent=q>=a.dias*5?`✅ Sí. Te quedarían ${fm(q)} (${fm(q/a.dias)} al día).`:q>=0?`⚠️ Llegas justa: te quedarían ${fm(q)} para ${a.dias} días.`:`❌ Mejor no: te faltarían ${fm(-q)}.`;r.style.color=q>=a.dias*5?'var(--ink)':q>=0?'var(--orange)':'var(--red, #d33)'})}
+  const pv=prv.filter(x=>x.quien===k).sort((x,y)=>(x.cobrado-y.cobrado)||(x.fecha||'').localeCompare(y.fecha||''));
+  $('#pprev').innerHTML=pv.length?`<div class="dlist">${pv.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;${x.cobrado?'opacity:.55':''}"><span><b>${esc(x.nombre)}</b><span class="small" style="display:block">${x.cobrado?'Cobrado':'Previsto'} · ${esc(fdate(x.fecha))}</span></span><span style="display:flex;gap:6px;align-items:center"><b class="pos">${esc(fm(x.importe))}</b>${x.cobrado?'':`<button class="ghost" style="min-height:40px;font-size:13px" data-act="prev-ok" data-id="${esc(x.id)}">✓ Cobrado</button>`}<button class="xx" data-act="del-prev" data-id="${esc(x.id)}" aria-label="Borrar">✕</button></span></div>`).join('')}</div>
+   <p class="small" style="margin:12px 0 0">Pendiente de cobrar: <b>${esc(fm(pv.filter(x=>!x.cobrado).reduce((a,x)=>a+(+x.importe||0),0)))}</b></p>`:'<p class="small">Apunta lo que esperas cobrar de cada proyecto (cuánto y cuándo) y lo sumo a lo que te puedes permitir.</p>';
+}
+function formPrev(){const k=tab==='joaquin'?'J':'A';F={kind:'prev',quien:k};
+  open(`${head('Sueldo previsto')}
+  <label>¿De qué proyecto o trabajo?<input id="v-n" placeholder="Ej.: Kinora, proyecto web…"></label>
+  <div class="two-in"><label>Cuánto (€)<input id="v-i" inputmode="decimal" placeholder="0,00"></label><label>Cuándo lo cobrarás<input id="v-f" type="date" value="${esc(today())}"></label></div>
+  <div class="act"><button type="button" class="primary" data-act="save-prev">Guardar</button></div>`)}
 
 /* ---------- hoja de formularios ---------- */
 const chip=(act,v,label,on)=>`<button type="button" class="chip" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
@@ -667,6 +702,12 @@ async function act(a,el){
     const d={nombre:n.slice(0,80),cuota:r2(c),n:t,ya:Math.max(0,parseInt($('#p-y').value,10)||0),dia:Math.min(31,Math.max(0,parseInt($('#p-d').value,10)||0))||'',quien:F.quien||'C',ambito:F.ambito||'comun',cat:F.cat||'plazos',creado:F.creado||Date.now()};
     const ref=F.id?col('plazos').doc(F.id):col('plazos').doc();close();return write(()=>ref.set(d),'Compra a plazos guardada 📆')}
   if(a==='del-plazo'){if(!armDelete(el))return;const i=F.id;close();return write(()=>col('plazos').doc(i).delete(),'Compra borrada')}
+  if(a==='new-prev')return formPrev();
+  if(a==='save-prev'){const n=$('#v-n').value.trim(),v=num($('#v-i').value),f=$('#v-f').value||today();if(!n||!(v>0)){toast('Escribe el proyecto y cuánto');return}
+    const d={quien:F.quien,nombre:n.slice(0,80),importe:r2(v),fecha:f,cobrado:false,creado:Date.now()};close();return write(()=>col('previstos').doc().set(d),'Sueldo previsto apuntado 💼')}
+  if(a==='del-prev'){if(!armDelete(el))return;return write(()=>col('previstos').doc(id).delete(),'Borrado')}
+  if(a==='prev-ok'){const x=prv.find(z=>z.id===id);if(!x)return;el.disabled=true;
+    const ok=await write(async()=>{await col('movs').doc().set({tipo:'ingreso',importe:r2(+x.importe),quien:x.quien,ambito:x.quien,cat:'sueldo',fecha:today(),nota:x.nombre,est:'',plazo:'',creado:Date.now()});await col('previstos').doc(id).update({cobrado:true})},'¡Cobrado! 🤑');if(ok)confetti();return}
   if(a==='new-fijo')return formFijo();
   if(a==='edit-fijo')return formFijo(fij.find(x=>x.id===id));
   if(a==='save-fijo'){const n=$('#x-n').value.trim(),v=num($('#x-i').value),dd=Math.min(31,Math.max(0,parseInt($('#x-d').value,10)||0))||'';
@@ -732,6 +773,7 @@ if(!window.FB_CONFIG||!window.firebase){clearTimeout(timer);status('Falta la con
     const fail=e=>{clearTimeout(timer);status(e.code==='permission-denied'?'Esta cuenta de Google no tiene permiso para ver estas cuentas.':'No se pudieron cargar los datos ('+e.code+').')};
     for(const[k,setter]of[['movs',v=>movs=v],['estancias',v=>est=v],['plazos',v=>pla=v],['tareas',v=>tar=v]]){
       fdb.collection(k).onSnapshot(s=>{setter(s.docs.map(x=>({...x.data(),id:x.id})));if(!s.metadata.fromCache)done(k);render()},fail)}
+    fdb.collection('previstos').onSnapshot(s=>{prv=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>{});
     fdb.collection('fijos').onSnapshot(s=>{fij=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>{});
     for(const k of['A','J'])fdb.doc('ajustes/cuenta-'+k).onSnapshot(s=>{cp[k]=s.exists?s.data():null;render()},()=>{});
     fdb.doc('ajustes/cuenta').onSnapshot(s=>{cuenta=s.exists?s.data():null;if(!s.metadata.fromCache)done('cuenta');render()},fail);
