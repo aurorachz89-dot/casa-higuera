@@ -526,7 +526,7 @@ function renderPersona(){
 /* ---------- lo que te puedes permitir ---------- */
 function afford(k){const t=new Date(),y=t.getFullYear(),mo=t.getMonth(),d=t.getDate(),last=new Date(y,mo+1,0).getDate();
   const inM=(m,yy=y,mm=mo)=>inMonth(m,yy,mm);
-  const fp=fij.filter(f=>(f.quien||'A')===k&&!movs.some(m=>m.fijo===f.id&&inM(m)));
+  const fp=fij.filter(f=>(f.quien||'A')===k&&(!f.dia||+f.dia>=d)&&!movs.some(m=>m.fijo===f.id&&inM(m)));
   const pp=pla.filter(p=>(p.quien||'C')===k&&plazoPaid(p)<p.n&&p.dia&&+p.dia>d&&!movs.some(m=>m.plazo===p.id&&inM(m)));
   const gas=m=>m.quien===k&&m.tipo==='gasto'&&m.cat==='coche'&&/gasolin|combust/i.test(m.nota||'');
   const meses={};movs.filter(gas).forEach(m=>{const mk=(m.fecha||'').slice(0,7);if(mk<key(y,mo))meses[mk]=(meses[mk]||0)+(+m.importe||0)});
